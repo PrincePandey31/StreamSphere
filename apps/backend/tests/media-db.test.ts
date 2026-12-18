@@ -79,6 +79,8 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   try {
+    await db.playbackSession.deleteMany({ where: { content: { slug: { startsWith: prefix } } } });
+    await db.playlistItem.deleteMany({ where: { content: { slug: { startsWith: prefix } } } });
     const assets = await db.mediaAsset.findMany({
       where: { content: { slug: { startsWith: prefix } } },
       select: { id: true },
@@ -200,6 +202,70 @@ it("enforces roles, creates draft, queues private upload, processes real HLS and
   const catalog = await request(app).get("/api/v1/catalog").query({ q: prefix }).expect(200);
   expect(catalog.body.data.total).toBe(1);
   expect(JSON.stringify(catalog.body)).not.toContain("processed/");
+  const who = await db.user.findUniqueOrThrow({
+    where: { email: prefix + "-viewer@example.test" },
+  });
+  const plan = {
+    code: "FREE",
+    name: "Free",
+    pricePaise: 0,
+    maxHeight: 480,
+    maxDevices: 1,
+    maxStreams: 1,
+    premiumAccess: false,
+  };
+  await db.plan.upsert({ where: { code: "FREE" }, create: plan, update: {} });
+  await db.subscription.create({ data: { userId: who.id, planCode: "FREE" } });
+  const device = await db.device.create({
+    data: { userId: who.id, externalId: randomUUID(), label: "tester" },
+  });
+  const start = () =>
+    request(app)
+      .post("/api/v1/playback")
+      .set("Authorization", auth(viewer))
+      .send({ contentId, deviceId: device.id });
+  await db.content.update({ where: { id: contentId }, data: { accessTier: "PREMIUM" } });
+  await start().expect(403);
+  await db.content.update({ where: { id: contentId }, data: { accessTier: "FREE" } });
+  const attempts = await Promise.all([start(), start()]);
+  expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
+  const stream = attempts.find((r) => r.status === 200)!.body.data;
+  const master = await request(app).get(stream.url).expect(200);
+  const variant = master.text.split("\n").find((s: string) => s.startsWith("/"));
+  const playlist = await request(app).get(variant!).expect(200);
+  const segment = playlist.text.split("\n").find((s: string) => s.startsWith("/"));
+  await request(app).get(segment!).expect(200);
+  await request(app)
+    .get(segment + "a")
+    .expect(403);
+  const save = () =>
+    request(app)
+      .put("/api/v1/playback/" + stream.id + "/progress")
+      .set("Authorization", auth(viewer))
+      .send({ positionMs: 700, revision: 0 });
+  await save().expect(200);
+  await save().expect(409);
+  const list = (
+    await request(app)
+      .post("/api/v1/playlists")
+      .set("Authorization", auth(viewer))
+      .send({ name: "Favorites" })
+      .expect(200)
+  ).body.data;
+  const item = "/api/v1/playlists/" + list.id + "/items/" + contentId;
+  await request(app).put(item).set("Authorization", auth(editor)).expect(404);
+  await request(app).put(item).set("Authorization", auth(viewer)).expect(204);
+  await request(app).delete(item).set("Authorization", auth(viewer)).expect(204);
+  await request(app)
+    .delete("/api/v1/playback/" + stream.id)
+    .set("Authorization", auth(viewer))
+    .expect(204);
+  await request(app).get(segment!).expect(403);
+  const resumed = (await start().expect(200)).body.data;
+  expect(resumed.positionMs).toBe(700);
+  await db.device.update({ where: { id: device.id }, data: { revokedAt: new Date() } });
+  await request(app).get(resumed.url).expect(403);
+
   await request(app)
     .patch(pub)
     .set("Authorization", auth(editor))

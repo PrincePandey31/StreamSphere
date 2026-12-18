@@ -1,3 +1,9 @@
+# StreamSphere · Phase 3
+
+**Start with [the Phase 3 setup and playback guide](docs/phase3.md).** This version adds plan-filtered HLS, signed media URLs, concurrent stream checks, resume, history and playlists. The earlier setup and limitations below describe the Phase 2 baseline.
+
+---
+
 # StreamSphere
 
 **Video Content, Playback Entitlements & Subscription Platform**

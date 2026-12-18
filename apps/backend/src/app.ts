@@ -1,3 +1,4 @@
+import { playback } from "./playback.js";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -290,6 +291,12 @@ export function createApp(config: Config, deps: Dependencies, { log = true } = {
             accessTier: true,
             category: { select: { slug: true, name: true } },
             publishedAt: true,
+            assets: {
+              where: { status: "READY", masterKey: { not: null } },
+              select: { durationMs: true },
+              take: 1,
+              orderBy: { createdAt: "desc" },
+            },
           },
           skip: (page - 1) * pageSize,
           take: pageSize,
@@ -450,6 +457,7 @@ export function createApp(config: Config, deps: Dependencies, { log = true } = {
       return ok(res, result);
     },
   );
+  playback(app, config, deps, auth);
   installMediaRoutes(app, config, deps, auth, role, ok);
   app.use((_req, _res, next) => next(new ApiError(404, "NOT_FOUND", "Route not found.")));
   app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {

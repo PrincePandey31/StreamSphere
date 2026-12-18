@@ -1,4 +1,5 @@
 "use client";
+import { Actions, Library } from "../components/viewer";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Studio } from "../components/studio";
@@ -69,6 +70,7 @@ export default function Home() {
     "Browse",
     "Plans",
     "Account",
+    ...(user ? ["Library"] : []),
     ...(user && ["ADMIN", "SUBSCRIPTION_SUPPORT"].includes(user.role) ? ["Staff"] : []),
     ...(user && ["ADMIN", "CONTENT_EDITOR", "MEDIA_OPS"].includes(user.role) ? ["Studio"] : []),
   ];
@@ -118,12 +120,13 @@ export default function Home() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-5 py-9 md:py-12">
+        {tab === "Library" && user && <Library user={user} />}
         {message && (
           <p role="alert" className="mb-4 rounded-lg bg-rose-950 p-3 text-rose-100">
             {message}
           </p>
         )}
-        {tab === "Browse" && <Catalog onPlans={() => setTab("Plans")} />}
+        {tab === "Browse" && <Catalog user={user} onPlans={() => setTab("Plans")} />}
         {tab === "Plans" && <Plans />}
         {tab === "Account" &&
           (restoring ? (
@@ -142,14 +145,13 @@ export default function Home() {
             <Studio key={user.id} user={user} />
           )}
         <footer className="mt-12 border-t border-white/10 pt-5 text-xs text-slate-400">
-          StreamSphere · Phase 2 assessment · Private media processing. Secure viewer playback
-          arrives in Phase 3.
+          StreamSphere · Phase 3 · Private streaming and playlists.
         </footer>
       </main>
     </div>
   );
 }
-function Catalog({ onPlans }: { onPlans: () => void }) {
+function Catalog({ user, onPlans }: { user: User | null; onPlans: () => void }) {
   const [search, setSearch] = useState(""),
     [category, setCategory] = useState(""),
     [page, setPage] = useState(1);
@@ -251,9 +253,11 @@ function Catalog({ onPlans }: { onPlans: () => void }) {
                 <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-xs">
                   {c.accessTier === "FREE" ? "Free" : "Subscriber access"}
                 </span>
-                <p className="text-xs text-slate-400">
-                  Catalog preview · Viewer playback not enabled
-                </p>
+                {user ? (
+                  <Actions user={user} title={c} />
+                ) : (
+                  <p className="muted">Sign in to watch available videos.</p>
+                )}
               </div>
             </article>
           ))}
