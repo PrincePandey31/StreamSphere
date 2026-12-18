@@ -1,4 +1,4 @@
-$env:Path = $env:Path + ";" + [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+$env:Path = ((($env:Path + ";" + [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")) -split ";") | Where-Object { $_.Trim() } | Select-Object -Unique) -join ";"
 if (!(Get-Command ffmpeg.exe -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe.exe -ErrorAction SilentlyContinue)) {
     foreach ($root in @("P:\FFmpeg","$env:LOCALAPPDATA\Microsoft\WinGet\Packages","C:\Program Files\FFmpeg")) {
         if (!(Test-Path -LiteralPath $root)) { continue }
