@@ -1,0 +1,38 @@
+{
+  "name": "streamsphere",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10"
+  },
+  "workspaces": [
+    "apps/backend",
+    "apps/frontend"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @streamsphere/api",
+    "dev:web": "npm run dev -w @streamsphere/web",
+    "db:generate": "npm run db:generate -w @streamsphere/api",
+    "db:migrate": "npm run db:migrate -w @streamsphere/api",
+    "db:seed": "npm run db:seed -w @streamsphere/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:db": "npm run test:db -w @streamsphere/api",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint apps/backend/src apps/backend/tests apps/frontend/app apps/frontend/components apps/frontend/lib apps/frontend/tests",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,mjs,json,css}\" package.json",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,mjs,json,css}\" package.json"
+  },
+  "overrides": {
+    "effect": "3.22.1",
+    "deepmerge-ts": "8.0.2",
+    "postcss": "8.5.35"
+  },
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "typescript-eslint": "8.44.1",
+    "prettier": "3.6.2",
+    "@next/eslint-plugin-next": "15.5.31"
+  }
+}

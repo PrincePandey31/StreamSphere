@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root {
+  color-scheme: dark;
+}
+body {
+  background: #0a0c16;
+  color: #f4f5fc;
+  font-family: Arial, Helvetica, sans-serif;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-white/10 bg-panel p-5 md:p-7;
+  }
+  .btn {
+    @apply rounded-lg bg-accent px-4 py-2.5 font-semibold text-ink transition hover:bg-violet-300 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  }
+  .secondary {
+    @apply rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold hover:bg-white/10 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent;
+  }
+  .field {
+    @apply w-full rounded-lg border border-white/20 bg-ink px-3 py-2.5 text-white placeholder:text-slate-400 focus:border-accent focus:outline-none;
+  }
+  .muted {
+    @apply text-sm leading-relaxed text-slate-300;
+  }
+  .label {
+    @apply block text-sm font-medium text-slate-200;
+  }
+}

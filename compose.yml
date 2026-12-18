@@ -1,0 +1,69 @@
+name: streamsphere
+services:
+  db:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?configure .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?configure .env}
+      POSTGRES_DB: ${POSTGRES_DB:?configure .env}
+    ports:
+      - "127.0.0.1:55418:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?configure .env}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    ports:
+      - "127.0.0.1:56318:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  storage-perms:
+    image: alpine:3.24
+    user: "0:0"
+    network_mode: none
+    command: ["sh", "-ec", "chown -R 10001:10001 /data /logs"]
+    volumes:
+      - media-data:/data
+      - storage-logs:/logs
+    restart: "no"
+  storage:
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    depends_on:
+      storage-perms:
+        condition: service_completed_successfully
+    environment:
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?configure .env}
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_KEY:?configure .env}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_OBS_LOGGER_LEVEL: error
+      RUSTFS_OBS_LOG_DIRECTORY: /logs
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:9218:9000"
+      - "127.0.0.1:9219:9001"
+    volumes:
+      - media-data:/data
+      - storage-logs:/logs
+
+volumes:
+  postgres-data:
+  redis-data:
+  media-data:
+  storage-logs:

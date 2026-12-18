@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum Role {
+  VIEWER
+  CONTENT_EDITOR
+  MEDIA_OPS
+  SUBSCRIPTION_SUPPORT
+  ADMIN
+}
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+}
+enum ContentType {
+  MOVIE
+  SERIES
+  EPISODE
+}
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+}
+enum AccessTier {
+  FREE
+  PREMIUM
+}
+enum AssetStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+enum PlaybackStatus {
+  ACTIVE
+  ENDED
+  EXPIRED
+}
+model User {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String       @unique
+  displayName   String
+  passwordHash  String
+  role          Role         @default(VIEWER)
+  status        AccountStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @db.Timestamptz(3)
+  subscription  Subscription?
+  sessions      AuthSession[]
+  devices       Device[]
+  playback      PlaybackSession[]
+  progress      WatchProgress[]
+  playlists     Playlist[]
+  audit         AuditLog[]
+}
+model AuthSession {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String         @db.Uuid
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime       @db.Timestamptz(3)
+  revokedAt DateTime?      @db.Timestamptz(3)
+  tokens    RefreshToken[]
+  @@index([userId, expiresAt])
+}
+model RefreshToken {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId   String      @db.Uuid
+  session     AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  digest      String      @unique
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  consumedAt  DateTime?   @db.Timestamptz(3)
+  @@index([sessionId])
+}
+model Plan {
+  code          String         @id
+  name          String
+  pricePaise    Int
+  maxHeight     Int
+  maxDevices    Int
+  maxStreams    Int
+  premiumAccess Boolean
+  subscriptions Subscription[]
+}
+model Subscription {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String             @unique @db.Uuid
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planCode   String
+  plan       Plan               @relation(fields: [planCode], references: [code])
+  status     SubscriptionStatus @default(ACTIVE)
+  startsAt   DateTime           @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime?          @db.Timestamptz(3)
+  updatedAt  DateTime           @updatedAt @db.Timestamptz(3)
+  @@index([status, expiresAt])
+}
+model Device {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String            @db.Uuid
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  externalId  String            @db.Uuid
+  label       String
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  revokedAt   DateTime?         @db.Timestamptz(3)
+  playback    PlaybackSession[]
+  @@unique([userId, externalId])
+  @@unique([id, userId])
+  @@index([userId, revokedAt])
+}
+model Category {
+  id       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug     String    @unique
+  name     String
+  contents Content[]
+}
+model Content {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug          String            @unique
+  title         String
+  description   String
+  type          ContentType
+  status        PublicationStatus @default(DRAFT)
+  accessTier    AccessTier        @default(FREE)
+  categoryId    String            @db.Uuid
+  category      Category          @relation(fields: [categoryId], references: [id])
+  seriesId      String?           @db.Uuid
+  series        Content?          @relation("SeriesEpisodes", fields: [seriesId], references: [id])
+  episodes      Content[]         @relation("SeriesEpisodes")
+  seasonNumber  Int?
+  episodeNumber Int?
+  publishedAt   DateTime?         @db.Timestamptz(3)
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @db.Timestamptz(3)
+  assets        MediaAsset[]
+  playback      PlaybackSession[]
+  progress      WatchProgress[]
+  playlistItems PlaylistItem[]
+  @@unique([seriesId, seasonNumber, episodeNumber])
+  @@index([status, categoryId, createdAt])
+}
+model MediaAsset {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contentId   String       @db.Uuid
+  content     Content      @relation(fields: [contentId], references: [id], onDelete: Restrict)
+  storageKey  String       @unique
+  checksum    String
+  mimeType    String
+  bytes       BigInt
+  durationMs  Int?
+  status      AssetStatus  @default(UPLOADED)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  renditions  Rendition[]
+  jobs        ProcessingJob[]
+  thumbnails  Thumbnail[]
+  @@index([contentId, status])
+}
+model Rendition {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId     String     @db.Uuid
+  asset       MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  height      Int
+  storageKey  String     @unique
+  bitrateKbps Int
+  @@unique([assetId, height])
+}
+model Thumbnail {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId     String     @db.Uuid
+  asset       MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  offsetMs    Int
+  storageKey  String     @unique
+  @@unique([assetId, offsetMs])
+}
+model ProcessingJob {
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId        String     @db.Uuid
+  asset          MediaAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  idempotencyKey String     @unique
+  kind           String
+  status         JobStatus  @default(QUEUED)
+  attempts       Int        @default(0)
+  lastErrorCode  String?
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @db.Timestamptz(3)
+  @@index([status, createdAt])
+}
+model PlaybackSession {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String         @db.Uuid
+  user      User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  deviceId  String         @db.Uuid
+  device    Device         @relation(fields: [deviceId, userId], references: [id, userId], onDelete: Restrict)
+  contentId String         @db.Uuid
+  content   Content        @relation(fields: [contentId], references: [id], onDelete: Restrict)
+  status    PlaybackStatus @default(ACTIVE)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime       @db.Timestamptz(3)
+  @@index([userId, status, expiresAt])
+}
+model WatchProgress {
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contentId  String   @db.Uuid
+  content    Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  positionMs Int      @default(0)
+  revision   Int      @default(0)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  @@id([userId, contentId])
+}
+model Playlist {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String         @db.Uuid
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  items     PlaylistItem[]
+  @@index([userId, createdAt])
+}
+model PlaylistItem {
+  playlistId String   @db.Uuid
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  contentId  String   @db.Uuid
+  content    Content  @relation(fields: [contentId], references: [id], onDelete: Restrict)
+  addedAt    DateTime @default(now()) @db.Timestamptz(3)
+  @@id([playlistId, contentId])
+}
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String?  @db.Uuid
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  targetId  String?
+  requestId String?
+  details   Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
