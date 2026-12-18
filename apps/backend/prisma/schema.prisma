@@ -161,6 +161,7 @@ model MediaAsset {
   mimeType    String
   bytes       BigInt
   durationMs  Int?
+  masterKey   String?
   status      AssetStatus  @default(UPLOADED)
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   renditions  Rendition[]
@@ -194,9 +195,12 @@ model ProcessingJob {
   status         JobStatus  @default(QUEUED)
   attempts       Int        @default(0)
   lastErrorCode  String?
+  leaseId        String? @db.Uuid
+  leaseUntil     DateTime? @db.Timestamptz(3)
   createdAt      DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime   @updatedAt @db.Timestamptz(3)
   @@index([status, createdAt])
+  @@index([status, leaseUntil])
 }
 model PlaybackSession {
   id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

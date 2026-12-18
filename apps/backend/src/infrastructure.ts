@@ -3,6 +3,9 @@ import { Redis } from "ioredis";
 import {
   S3Client,
   HeadBucketCommand,
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
   CreateBucketCommand,
   DeleteBucketPolicyCommand,
   S3ServiceException,
@@ -32,6 +35,25 @@ export function createDependencies(config: Config) {
     responseChecksumValidation: "WHEN_REQUIRED",
   });
   const storage = {
+    async put(bucket: string, key: string, body: Buffer, contentType: string) {
+      await s3.send(
+        new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }),
+        { abortSignal: AbortSignal.timeout(60000) },
+      );
+    },
+    async get(bucket: string, key: string) {
+      const result = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }), {
+        abortSignal: AbortSignal.timeout(60000),
+      });
+      if (!result.Body || !result.ContentLength || result.ContentLength > 32 * 1024 * 1024)
+        throw new Error("Invalid stored source");
+      return Buffer.from(await result.Body.transformToByteArray());
+    },
+    async remove(bucket: string, key: string) {
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), {
+        abortSignal: AbortSignal.timeout(10000),
+      });
+    },
     async bucketExists(bucket: string) {
       try {
         await s3.send(new HeadBucketCommand({ Bucket: bucket }), {

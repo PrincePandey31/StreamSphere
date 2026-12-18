@@ -6,7 +6,7 @@ const deps = createDependencies(config);
 const server = createApp(config, deps).listen(config.API_PORT, "127.0.0.1", () =>
   console.log(JSON.stringify({ event: "listening", port: config.API_PORT })),
 );
-server.requestTimeout = 15000;
+server.requestTimeout = 90000;
 server.headersTimeout = 10000;
 let shuttingDown = false;
 function shutdown() {

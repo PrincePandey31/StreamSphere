@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { Studio } from "../components/studio";
 import { AuthForm } from "../components/auth-form";
 import {
   api,
@@ -69,6 +70,7 @@ export default function Home() {
     "Plans",
     "Account",
     ...(user && ["ADMIN", "SUBSCRIPTION_SUPPORT"].includes(user.role) ? ["Staff"] : []),
+    ...(user && ["ADMIN", "CONTENT_EDITOR", "MEDIA_OPS"].includes(user.role) ? ["Studio"] : []),
   ];
   return (
     <div className="min-h-screen">
@@ -134,9 +136,14 @@ export default function Home() {
         {tab === "Staff" && user && ["ADMIN", "SUBSCRIPTION_SUPPORT"].includes(user.role) && (
           <Staff key={user.id} user={user} />
         )}
+        {tab === "Studio" &&
+          user &&
+          ["ADMIN", "CONTENT_EDITOR", "MEDIA_OPS"].includes(user.role) && (
+            <Studio key={user.id} user={user} />
+          )}
         <footer className="mt-12 border-t border-white/10 pt-5 text-xs text-slate-400">
-          StreamSphere · Phase 1 assessment · Synthetic metadata only. Media upload and video
-          playback arrive in later phases.
+          StreamSphere · Phase 2 assessment · Private media processing. Secure viewer playback
+          arrives in Phase 3.
         </footer>
       </main>
     </div>
@@ -244,7 +251,9 @@ function Catalog({ onPlans }: { onPlans: () => void }) {
                 <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-xs">
                   {c.accessTier === "FREE" ? "Free" : "Subscriber access"}
                 </span>
-                <p className="text-xs text-slate-400">Catalog preview · No playable asset yet</p>
+                <p className="text-xs text-slate-400">
+                  Catalog preview · Viewer playback not enabled
+                </p>
               </div>
             </article>
           ))}
@@ -273,7 +282,7 @@ function Plans() {
     <section>
       <h1 className="text-3xl font-bold">Subscription plans</h1>
       <p className="muted mt-2">
-        Synthetic assessment prices. Payment processing is not enabled in Phase 1.
+        Synthetic assessment prices. Payment processing is not enabled yet.
       </p>
       {query.error ? (
         <p role="alert" className="mt-6 text-rose-300">

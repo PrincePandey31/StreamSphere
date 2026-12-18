@@ -19,6 +19,7 @@ import {
   uuid,
 } from "./domain.js";
 import { register, login, rotate, logout, lockUser } from "./auth.js";
+import { installMediaRoutes } from "./media-routes.js";
 
 type CurrentUser = Prisma.UserGetPayload<{ select: typeof publicUser }>;
 declare module "express-serve-static-core" {
@@ -449,6 +450,7 @@ export function createApp(config: Config, deps: Dependencies, { log = true } = {
       return ok(res, result);
     },
   );
+  installMediaRoutes(app, config, deps, auth, role, ok);
   app.use((_req, _res, next) => next(new ApiError(404, "NOT_FOUND", "Route not found.")));
   app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
     let status = 500,
