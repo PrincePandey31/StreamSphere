@@ -1,3 +1,5 @@
+import { billing } from "./billing.js";
+import { insights } from "./insights.js";
 import { playback } from "./playback.js";
 import express, { type Request, type Response, type NextFunction } from "express";
 import cookieParser from "cookie-parser";
@@ -457,6 +459,8 @@ export function createApp(config: Config, deps: Dependencies, { log = true } = {
       return ok(res, result);
     },
   );
+  billing(app, config, deps, auth);
+  insights(app, deps, auth);
   playback(app, config, deps, auth);
   installMediaRoutes(app, config, deps, auth, role, ok);
   app.use((_req, _res, next) => next(new ApiError(404, "NOT_FOUND", "Route not found.")));

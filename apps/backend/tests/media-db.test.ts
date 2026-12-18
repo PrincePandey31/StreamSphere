@@ -263,6 +263,28 @@ it("enforces roles, creates draft, queues private upload, processes real HLS and
   await request(app).get(segment!).expect(403);
   const resumed = (await start().expect(200)).body.data;
   expect(resumed.positionMs).toBe(700);
+  const complete = "/api/v1/playback/" + resumed.id + "/progress";
+  await request(app)
+    .put(complete)
+    .set("Authorization", auth(viewer))
+    .send({ positionMs: 0, revision: resumed.revision, completed: true })
+    .expect(400);
+  await request(app)
+    .put(complete)
+    .set("Authorization", auth(viewer))
+    .send({ positionMs: resumed.durationMs, revision: resumed.revision, completed: true })
+    .expect(200);
+  expect(
+    (await db.playbackSession.findUniqueOrThrow({ where: { id: resumed.id } })).completedAt,
+  ).not.toBeNull();
+  expect(
+    (
+      await db.watchProgress.findUniqueOrThrow({
+        where: { userId_contentId: { userId: who.id, contentId } },
+      })
+    ).positionMs,
+  ).toBe(0);
+
   await db.device.update({ where: { id: device.id }, data: { revokedAt: new Date() } });
   await request(app).get(resumed.url).expect(403);
 

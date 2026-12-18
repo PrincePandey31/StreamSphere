@@ -1,0 +1,85 @@
+# Overlay the original infrastructure; retain the project name and named volumes.
+x-app: &app
+  image: streamsphere-app:phase5
+  init: true
+  user: "1000:1000"
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+  stop_grace_period: 20s
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+x-config: &config
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+  STORAGE_HOST: storage
+  STORAGE_PORT: "9000"
+  STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?configure .env}
+  STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?configure .env}
+  STORAGE_BUCKET: ${STORAGE_BUCKET:-streamsphere-private}
+  API_PORT: "5218"
+  API_BIND_HOST: "0.0.0.0"
+  WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3218}
+  JWT_SECRET: ${JWT_SECRET:?configure .env}
+  ACCESS_TOKEN_SECONDS: ${ACCESS_TOKEN_SECONDS:-300}
+  REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-7}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  SANDBOX_PAYMENTS_ENABLED: ${SANDBOX_PAYMENTS_ENABLED:-false}
+services:
+  api:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      <<: *config
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      storage: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5218/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    ports: ["127.0.0.1:5218:5218"]
+  worker:
+    <<: *app
+    environment: *config
+    command: ["node", "apps/backend/dist/worker.js"]
+    depends_on:
+      api: {condition: service_healthy}
+    stop_grace_period: 9m
+  web:
+    <<: *app
+    working_dir: /app/apps/frontend
+    command: ["node", "/app/node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0", "--port", "3218"]
+    environment:
+      STREAMSPHERE_API_ORIGIN: http://api:5218
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3218/api/v1/plans').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    ports: ["127.0.0.1:3218:3218"]
+  media:
+    <<: *app
+    working_dir: /app/services/media-engine
+    command: ["/opt/media-venv/bin/python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8218"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8218/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    ports: ["127.0.0.1:8218:8218"]
+  bootstrap:
+    <<: *app
+    profiles: ["tools"]
+    restart: "no"
+    environment:
+      <<: *config
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?configure .env}
+    command: ["sh", "-ec", "npm run db:migrate && node apps/backend/dist/seed.js"]

@@ -1,3 +1,15 @@
+# StreamSphere · Phase 5
+
+**Start with [the Phase 5 container and quality guide](docs/phase5.md).** One Docker image runs the API, web, FFmpeg worker and media service on existing ports, with GitHub Actions, security regression and [OpenAPI documentation](docs/openapi.json). Earlier notes are retained below.
+
+---
+
+# StreamSphere · Phase 4
+
+**Start with [the Phase 4 setup and product guide](docs/phase4.md).** New: content-based personalized suggestions, admin playback analytics, a simulated subscription checkout, durable local email receipts and a completion event in the player. The previous phase notes below are retained for history.
+
+---
+
 # StreamSphere · Phase 3
 
 **Start with [the Phase 3 setup and playback guide](docs/phase3.md).** This version adds plan-filtered HLS, signed media URLs, concurrent stream checks, resume, history and playlists. The earlier setup and limitations below describe the Phase 2 baseline.

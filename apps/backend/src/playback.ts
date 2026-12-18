@@ -1,4 +1,5 @@
 import type { Express, RequestHandler, Response } from "express";
+import type { Prisma } from "@prisma/client";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { ApiError, entitlement, uuid } from "./domain.js";
@@ -110,8 +111,8 @@ export function playback(
     });
     return ok(res, result);
   });
-  async function live(id: string) {
-    const s = await db.playbackSession.findUnique({
+  async function live(id: string, tx: Prisma.TransactionClient = db) {
+    const s = await tx.playbackSession.findUnique({
       where: { id },
       include: {
         auth: true,
@@ -210,37 +211,55 @@ export function playback(
     res.status(204).end();
   });
   app.put(p + "/:id/progress", auth, async (req, res) => {
-    const { s, asset } = await live(uuid.parse(req.params.id));
-    if (s.userId !== req.actor!.id || s.authId !== req.sessionId) throw deny();
-    const { positionMs, revision } = z
-      .object({
-        positionMs: z
-          .number()
-          .int()
-          .min(0)
-          .max(asset.durationMs ?? 0),
-        revision: z.number().int().min(0).max(2147483646),
-      })
-      .strict()
-      .parse(req.body);
-    const where = { userId: s.userId, contentId: s.contentId };
-    const result =
-      revision === 0
-        ? await db.watchProgress.createMany({
-            data: [{ ...where, positionMs, revision: 1 }],
-            skipDuplicates: true,
-          })
-        : await db.watchProgress.updateMany({
-            where: { ...where, revision },
-            data: { positionMs, revision: { increment: 1 } },
-          });
-    if (!result.count)
-      throw new ApiError(
-        409,
-        "STALE_PROGRESS",
-        "Progress changed on another player. Reopen this title.",
-      );
-    return ok(res, { revision: revision + 1 });
+    const id = uuid.parse(req.params.id);
+    const nextRevision = await db.$transaction(async (tx) => {
+      await lockUser(tx, req.actor!.id);
+      const { s, asset, levels } = await live(id, tx);
+      if (s.userId !== req.actor!.id || s.authId !== req.sessionId || !levels.length) throw deny();
+      const { positionMs, revision, completed } = z
+        .object({
+          positionMs: z
+            .number()
+            .int()
+            .min(0)
+            .max(asset.durationMs ?? 0),
+          revision: z.number().int().min(0).max(2147483646),
+          completed: z.boolean().default(false),
+        })
+        .strict()
+        .parse(req.body);
+      if (
+        completed &&
+        (!asset.durationMs ||
+          positionMs < asset.durationMs - Math.min(1000, Math.floor(asset.durationMs * 0.1)))
+      )
+        throw new ApiError(400, "INVALID_COMPLETION", "Completion position must be near the end.");
+      const where = { userId: s.userId, contentId: s.contentId },
+        saved = completed ? 0 : positionMs;
+      const result =
+        revision === 0
+          ? await tx.watchProgress.createMany({
+              data: [{ ...where, positionMs: saved, revision: 1 }],
+              skipDuplicates: true,
+            })
+          : await tx.watchProgress.updateMany({
+              where: { ...where, revision },
+              data: { positionMs: saved, revision: { increment: 1 } },
+            });
+      if (!result.count)
+        throw new ApiError(
+          409,
+          "STALE_PROGRESS",
+          "Progress changed on another player. Reopen this title.",
+        );
+      if (completed)
+        await tx.playbackSession.updateMany({
+          where: { id: s.id, completedAt: null },
+          data: { completedAt: new Date() },
+        });
+      return revision + 1;
+    });
+    return ok(res, { revision: nextRevision });
   });
   app.get(v + "/history", auth, async (req, res) =>
     ok(

@@ -33,6 +33,10 @@ const schema = z.object({
   JWT_SECRET: secret,
   ACCESS_TOKEN_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  SANDBOX_PAYMENTS_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
   COOKIE_SECURE: z
     .enum(["true", "false"])
     .default("false")

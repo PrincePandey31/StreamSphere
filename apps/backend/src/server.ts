@@ -3,7 +3,7 @@ import { parseConfig } from "./config.js";
 import { createDependencies } from "./infrastructure.js";
 const config = parseConfig(process.env);
 const deps = createDependencies(config);
-const server = createApp(config, deps).listen(config.API_PORT, "127.0.0.1", () =>
+const server = createApp(config, deps).listen(config.API_PORT, process.env.API_BIND_HOST === "0.0.0.0" ? "0.0.0.0" : "127.0.0.1", () =>
   console.log(JSON.stringify({ event: "listening", port: config.API_PORT })),
 );
 server.requestTimeout = 90000;

@@ -1,4 +1,5 @@
 "use client";
+import { Analytics, Billing, ForYou } from "../components/phase4";
 import { Actions, Library } from "../components/viewer";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -70,7 +71,8 @@ export default function Home() {
     "Browse",
     "Plans",
     "Account",
-    ...(user ? ["Library"] : []),
+    ...(user ? ["For you", "Library", "Billing"] : []),
+    ...(user?.role === "ADMIN" ? ["Analytics"] : []),
     ...(user && ["ADMIN", "SUBSCRIPTION_SUPPORT"].includes(user.role) ? ["Staff"] : []),
     ...(user && ["ADMIN", "CONTENT_EDITOR", "MEDIA_OPS"].includes(user.role) ? ["Studio"] : []),
   ];
@@ -127,7 +129,10 @@ export default function Home() {
           </p>
         )}
         {tab === "Browse" && <Catalog user={user} onPlans={() => setTab("Plans")} />}
-        {tab === "Plans" && <Plans />}
+        {tab === "Plans" && <Plans onCheckout={() => setTab(user ? "Billing" : "Account")} />}
+        {tab === "For you" && user && <ForYou key={user.id} user={user} />}
+        {tab === "Billing" && user && <Billing key={user.id} user={user} />}
+        {tab === "Analytics" && user?.role === "ADMIN" && <Analytics key={user.id} user={user} />}
         {tab === "Account" &&
           (restoring ? (
             <p role="status">Checking your session…</p>
@@ -145,7 +150,7 @@ export default function Home() {
             <Studio key={user.id} user={user} />
           )}
         <footer className="mt-12 border-t border-white/10 pt-5 text-xs text-slate-400">
-          StreamSphere · Phase 3 · Private streaming and playlists.
+          StreamSphere · Phase 4 · Private streaming, recommendations and sandbox billing.
         </footer>
       </main>
     </div>
@@ -280,13 +285,13 @@ function Catalog({ user, onPlans }: { user: User | null; onPlans: () => void }) 
     </section>
   );
 }
-function Plans() {
+function Plans({ onCheckout }: { onCheckout: () => void }) {
   const query = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("/plans") });
   return (
     <section>
       <h1 className="text-3xl font-bold">Subscription plans</h1>
       <p className="muted mt-2">
-        Synthetic assessment prices. Payment processing is not enabled yet.
+        Synthetic assessment prices. Use sandbox checkout to simulate a paid subscription.
       </p>
       {query.error ? (
         <p role="alert" className="mt-6 text-rose-300">
@@ -309,6 +314,11 @@ function Plans() {
                 <li>{plan.maxDevices} registered device(s)</li>
                 <li>{plan.premiumAccess ? "Premium catalog" : "Free catalog"}</li>
               </ul>
+              {plan.pricePaise > 0 && (
+                <button className="secondary mt-5" onClick={onCheckout}>
+                  Sandbox checkout
+                </button>
+              )}
             </article>
           ))}
         </div>

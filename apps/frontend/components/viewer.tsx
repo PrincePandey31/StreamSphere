@@ -19,14 +19,18 @@ function Player({ stream, title, close }: { stream: Stream; title: string; close
   function save() {
     const el = video.current;
     if (!el || !el.readyState) return;
-    const positionMs = el.ended
-      ? 0
+    const completed = el.ended;
+    const positionMs = completed
+      ? stream.durationMs
       : Math.min(stream.durationMs, Math.round(el.currentTime * 1000));
     pending.current = pending.current
       .then(async () => {
         const result = await api<{ revision: number }>(
           "/playback/" + stream.id + "/progress",
-          { method: "PUT", body: JSON.stringify({ positionMs, revision: revision.current }) },
+          {
+            method: "PUT",
+            body: JSON.stringify({ positionMs, completed, revision: revision.current }),
+          },
           true,
         );
         revision.current = result.revision;
@@ -155,6 +159,7 @@ export function Actions({
               await call("/playlists/" + id + "/items/" + title.id, "PUT");
               setMsg("Saved");
               await qc.invalidateQueries({ queryKey: lists(user).queryKey });
+              await qc.invalidateQueries({ queryKey: ["private", user.id, "recommendations"] });
             } catch (e) {
               setMsg((e as Error).message);
             }
@@ -185,6 +190,7 @@ export function Actions({
               setMsg("Session will expire automatically."),
             );
             void qc.invalidateQueries({ queryKey: ["private", user.id, "history"] });
+            void qc.invalidateQueries({ queryKey: ["private", user.id, "recommendations"] });
           }}
         />
       )}

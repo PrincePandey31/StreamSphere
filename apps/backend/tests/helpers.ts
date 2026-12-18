@@ -14,6 +14,7 @@ export const config: Config = {
   ACCESS_TOKEN_SECONDS: 300,
   REFRESH_TOKEN_DAYS: 7,
   COOKIE_SECURE: false,
+  SANDBOX_PAYMENTS_ENABLED: true,
 };
 export function fakeDependencies(overrides: Partial<Dependencies> = {}): Dependencies {
   return {

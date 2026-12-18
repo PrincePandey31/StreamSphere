@@ -11,8 +11,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx src/seed.ts",
-    "test": "vitest run tests/unit.test.ts tests/http.test.ts tests/media.test.ts",
-    "test:db": "vitest run tests/db.test.ts tests/media-db.test.ts --testTimeout=30000 --hookTimeout=30000",
+    "test": "vitest run tests/unit.test.ts tests/http.test.ts tests/media.test.ts tests/recommendations.test.ts tests/security.test.ts",
+    "test:db": "vitest run tests/db.test.ts tests/media-db.test.ts tests/phase4-db.test.ts --testTimeout=30000 --hookTimeout=30000 --no-file-parallelism",
     "worker": "tsx src/worker.ts"
   },
   "dependencies": {

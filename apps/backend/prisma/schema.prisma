@@ -66,6 +66,8 @@ model User {
   progress      WatchProgress[]
   playlists     Playlist[]
   audit         AuditLog[]
+  sandboxPayments SandboxPayment[]
+  emailCaptures EmailCapture[]
 }
 model AuthSession {
   streams PlaybackSession[]
@@ -96,6 +98,7 @@ model Plan {
   maxStreams    Int
   premiumAccess Boolean
   subscriptions Subscription[]
+  sandboxPayments SandboxPayment[]
 }
 model Subscription {
   id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -205,6 +208,9 @@ model ProcessingJob {
   @@index([status, leaseUntil])
 }
 model PlaybackSession {
+  completedAt DateTime? @db.Timestamptz(3)
+  @@index([createdAt])
+  @@index([contentId, createdAt])
   authId String? @db.Uuid
   assetId String? @db.Uuid
   auth AuthSession? @relation(fields:[authId],references:[id],onDelete:Cascade)
@@ -260,4 +266,42 @@ model AuditLog {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   @@index([actorId, createdAt])
   @@index([action, createdAt])
+}
+
+enum SandboxPaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+}
+model SandboxPayment {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  requestKey String @db.Uuid
+  planCode String
+  plan Plan @relation(fields:[planCode],references:[code],onDelete:Restrict)
+  amountPaise Int
+  currency String @default("INR")
+  status SandboxPaymentStatus @default(PENDING)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  settledAt DateTime? @db.Timestamptz(3)
+  subscriptionExpiresAt DateTime? @db.Timestamptz(3)
+  email EmailCapture?
+  @@unique([userId, requestKey])
+  @@index([userId, createdAt])
+  @@index([status, settledAt])
+}
+model EmailCapture {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paymentId String @unique @db.Uuid
+  payment SandboxPayment @relation(fields:[paymentId],references:[id],onDelete:Cascade)
+  userId String @db.Uuid
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  recipient String
+  subject String
+  body String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([userId, createdAt])
 }

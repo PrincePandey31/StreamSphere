@@ -24,6 +24,7 @@ export type Account = {
 };
 export type Device = { id: string; externalId: string; label: string; createdAt: string };
 export type Content = {
+  assets?: { durationMs: number }[];
   id: string;
   slug: string;
   title: string;

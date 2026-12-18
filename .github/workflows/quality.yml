@@ -1,0 +1,89 @@
+name: StreamSphere quality gates
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: streamsphere
+          POSTGRES_PASSWORD: ci-local-test
+          POSTGRES_DB: streamsphere_test
+        ports: ["55418:5432"]
+        options: >-
+          --health-cmd "pg_isready -U streamsphere -d streamsphere_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      DATABASE_URL: postgresql://streamsphere:ci-local-test@127.0.0.1:55418/streamsphere_test
+      TEST_DATABASE_URL: postgresql://streamsphere:ci-local-test@127.0.0.1:55418/streamsphere_test
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci --include=optional --no-audit --no-fund
+      - run: npm run db:generate
+      - run: python -m venv .venv
+      - run: .venv/bin/python -m pip install -r services/media-engine/requirements.txt
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run db:migrate
+      - run: npm run test:db
+      - run: ../../.venv/bin/python -m pytest -q
+        working-directory: services/media-engine
+      - run: npm run build
+      - run: node scripts/check-api-docs.mjs
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm audit --audit-level=high
+      - run: python -m pip install pip-audit
+      - run: pip-audit -r requirements.txt
+        working-directory: services/media-engine
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/ci-phase5-env.mjs
+      - run: docker compose -f compose.yml -f compose.phase5.yml config --quiet
+      - run: docker compose -f compose.yml -f compose.phase5.yml up -d --wait --wait-timeout 120 db redis storage
+      - name: Wait for storage
+        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 --max-time 5 http://127.0.0.1:9218/health/ready
+      - run: docker compose -f compose.yml -f compose.phase5.yml build api
+      - run: docker compose -f compose.yml -f compose.phase5.yml run --rm --no-deps bootstrap
+      - run: docker compose -f compose.yml -f compose.phase5.yml up -d --no-build --wait --wait-timeout 180 api worker web media
+      - run: docker compose -f compose.yml -f compose.phase5.yml run --rm --no-deps bootstrap node scripts/smoke-phase5.mjs
+      - if: failure()
+        run: docker compose -f compose.yml -f compose.phase5.yml logs --tail=100 api worker web media
+      - if: always()
+        run: docker compose -f compose.yml -f compose.phase5.yml down -v
