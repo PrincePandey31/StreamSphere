@@ -6,10 +6,11 @@ def test_health_and_request_id():
     client = TestClient(create_app(Settings()))
     result = client.get("/health")
     assert result.status_code == 200
-    assert result.json() == {"status": "ok", "service": "streamsphere-media", "phase": 1}
+    assert result.json() == {"status": "ok", "service": "streamsphere-media", "phase": 2}
     assert result.headers["X-Request-ID"]
 
-def test_ready_and_missing_route():
+def test_ready_and_missing_route(monkeypatch):
+    monkeypatch.setattr("app.main.shutil.which", lambda _: "/fake/tool")
     client = TestClient(create_app(Settings()))
     assert client.get("/ready").json()["status"] == "ready"
     assert client.get("/processing/jobs").status_code == 404

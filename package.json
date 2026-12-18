@@ -22,7 +22,8 @@
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint apps/backend/src apps/backend/tests apps/frontend/app apps/frontend/components apps/frontend/lib apps/frontend/tests",
     "format": "prettier --write \"apps/**/*.{ts,tsx,mjs,json,css}\" package.json",
-    "format:check": "prettier --check \"apps/**/*.{ts,tsx,mjs,json,css}\" package.json"
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,mjs,json,css}\" package.json",
+    "worker": "npm run worker -w @streamsphere/api"
   },
   "overrides": {
     "effect": "3.22.1",

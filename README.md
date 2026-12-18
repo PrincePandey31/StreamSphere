@@ -1,10 +1,39 @@
+# StreamSphere · Phase 3
+
+**Start with [the Phase 3 setup and playback guide](docs/phase3.md).** This version adds plan-filtered HLS, signed media URLs, concurrent stream checks, resume, history and playlists. The earlier setup and limitations below describe the Phase 2 baseline.
+
+---
+
 # StreamSphere
 
 **Video Content, Playback Entitlements & Subscription Platform**
 
-StreamSphere is an educational OTT engineering project for the Orion LMS technical assessment. Phase 1 establishes the monorepo, authoritative PostgreSQL schema, local infrastructure, account security, subscription entitlement policy, device management, read-only discovery catalog, and FastAPI service boundary.
+StreamSphere is an educational OTT engineering project for the Orion LMS technical assessment. Phase 1 established the monorepo, authoritative PostgreSQL schema, local infrastructure, account security, subscription entitlement policy, device management, read-only discovery catalog, and FastAPI service boundary.
 
-The six-phase roadmap covers fifteen assessments. This package is Phase 1 only. The catalog is synthetic metadata. There are no playable assets, media uploads, transcoding operations, signed playback URLs, real payments, recommendation rankings, or public deployment in this release.
+The six-phase roadmap covers fifteen assessments. Phase 2 adds Content Studio, authorized MP4 ingestion, a persistent PostgreSQL processing queue, FFmpeg HLS conversion and thumbnails. Media objects remain private: there are no viewer playback links, real payments, recommendations or public deployment in this release.
+
+## Phase 2 upgrade (existing Phase 1 installation)
+
+Stop this project's API, Next.js and media-engine terminals with Ctrl+C. Leave other projects running. Confirm that FFmpeg and FFprobe are installed with the following commands (install with `winget install --id Gyan.FFmpeg -e` if absent and reopen PowerShell).
+
+```powershell
+ffmpeg -version
+ffprobe -version
+```
+
+Extract the Phase 2 ZIP to a **separate staging folder**, not over the repository. Run its `Apply-Phase2.ps1 -ProjectRoot P:\StreamSphere`. The installer preflights SHA-256 file hashes, refuses modified existing files rather than overwriting them, and backs up replaced files under `.local`. It never replaces `.git`, `.env` or database files.
+
+```powershell
+cd P:\StreamSphere
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\setup-phase2.ps1
+.\scripts\start-phase2.ps1
+# New PowerShell window in the same project root:
+.\scripts\verify-phase2.ps1
+```
+
+Phase 2 uses the same Docker containers, ports and storage bucket. Setup installs existing locked dependencies, applies the additive migration, preserves demo users/secrets and runs all tests. Keep the API, web, media-engine and queue-worker windows running. The worker handles one job at a time to limit laptop resource usage. See [Phase 2 guide](docs/phase2-guide.md) for the Studio walkthrough, API contract and validation boundaries.
+
 
 ## Technology stack
 
@@ -32,14 +61,15 @@ No Ollama or LLM service is required.
 - Git, internet access to install dependencies and pull Docker images, and several GB of free space.
 - An available P: drive. Docker images and virtual disks may still use the Docker Desktop storage location. Move that disk image via Docker Desktop settings if needed.
 
-## Quick start (PowerShell)
+## Original Phase 1 / fresh installation (PowerShell)
 
-Download the Phase 1 ZIP into Downloads. Its top-level folder is StreamSphere. If `P:\StreamSphere` already exists, preserve it and choose a fresh location rather than extracting over it.
+For a fresh installation of this complete source, extract the StreamSphere source folder from the Phase 2 ZIP. The examples below show the original Phase 1 installer; FFmpeg is required before running the updated test suite. If `P:\StreamSphere` already exists, preserve it and choose a fresh location rather than extracting over it.
 
 ```powershell
-$zip = Join-Path $HOME "Downloads\StreamSphere-Phase-1.zip"
+$zip = Join-Path $HOME "Downloads\StreamSphere-Phase-2.zip"
 if (Test-Path "P:\StreamSphere") { throw "P:\StreamSphere already exists." }
-Expand-Archive -LiteralPath $zip -DestinationPath "P:\"
+Expand-Archive -LiteralPath $zip -DestinationPath "P:\StreamSphere-Phase2-Staging"
+Move-Item "P:\StreamSphere-Phase2-Staging\StreamSphere" "P:\StreamSphere"
 Set-Location "P:\StreamSphere"
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\setup-phase1.ps1
@@ -50,13 +80,13 @@ Setup generates independent random secrets in `.env`, starts only StreamSphere's
 The script preserves existing `.env`, demo users and data on subsequent runs. It never resets a database or changes other projects' ports. If a required port is busy, Docker or the relevant service fails with a diagnostic. Do not terminate an unrelated process to make room.
 
 ```powershell
-.\scripts\start-phase1.ps1
-.\scripts\verify-phase1.ps1
+.\scripts\start-phase2.ps1
+.\scripts\verify-phase2.ps1
 ```
 
-The start script opens three PowerShell windows. Keep them running. The verification script waits for the services and exercises real storage/Redis/database readiness, catalog, browser proxy, login, subscription entitlement and logout.
+The start script opens four PowerShell windows. Keep them running. The verification script waits for the services and exercises real storage/Redis/database readiness, catalog, browser proxy, login, subscription entitlement and logout.
 
-You can start the apps in three separate terminals instead.
+You can start the apps in four separate terminals instead.
 
 ```powershell
 # Terminal 1
@@ -70,6 +100,10 @@ cd P:\StreamSphere
 # Terminal 3
 cd P:\StreamSphere
 .\scripts\start-web.ps1
+
+# Terminal 4
+cd P:\StreamSphere
+.\scripts\start-worker.ps1
 ```
 
 ## Service URLs
@@ -173,6 +207,7 @@ If Git is already initialized, omit git init. If origin exists, inspect `git rem
 
 ## Documentation
 
+- [Phase 2 guide and evidence](docs/phase2-guide.md)
 - [Phase 1 assessment and evidence](docs/assessments/phase-1.md)
 - [Architecture, security model and database ER diagram](docs/architecture.md)
 - [API reference and examples](docs/api-phase1.md)
@@ -182,7 +217,7 @@ If Git is already initialized, omit git init. If origin exists, inspect `git rem
 
 ## Known boundaries
 
-Phase 1 is a local synthetic implementation. The database anticipates later media, playlist and playback entities, but the corresponding workflows are not enabled. The current entitlement policy is necessary foundation for playback enforcement. It does not by itself prove that old media links are denied, because no media delivery endpoint exists yet. Phase 3 must check live session, subscription and device authorization for each protected media request. The local RustFS root credential is used for sandbox initialization and readiness; production requires a restricted service account, TLS, separate migration credentials and a private network. Docker, Windows scripts and the complete live stack require verification on the learner's machine.
+Phase 2 is a local synthetic implementation. Media processing is enabled, but playlist, playback authorization and playback delivery are not yet enabled. The current entitlement policy is necessary foundation for playback enforcement. It does not by itself prove that old media links are denied, because no viewer media delivery endpoint exists yet. Phase 3 must check live session, subscription and device authorization for each protected media request. The local RustFS root credential is used for sandbox initialization and readiness; production requires a restricted service account, TLS, separate migration credentials and a private network. Docker, Windows scripts and the complete live stack require verification on the learner's machine.
 
 ## License and responsible use
 

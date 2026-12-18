@@ -1,5 +1,6 @@
 import logging
 import os
+import shutil
 import time
 import uuid
 from fastapi import FastAPI, Request
@@ -16,7 +17,7 @@ class Settings(BaseModel):
 class ServiceStatus(BaseModel):
     status: str
     service: str
-    phase: int = 1
+    phase: int = 2
 
 def load_settings() -> Settings:
     try:
@@ -27,7 +28,7 @@ def load_settings() -> Settings:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
-    app = FastAPI(title="StreamSphere Media Engine", version="0.1.0")
+    app = FastAPI(title="StreamSphere Media Engine", version="0.2.0")
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -45,7 +46,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/ready", response_model=ServiceStatus)
     async def ready():
-        # Phase 1 has no processing or database dependency. Later phases extend readiness.
+        tools_ready = all(shutil.which(os.getenv(key, default)) for key, default in
+                          [("FFMPEG_PATH", "ffmpeg"), ("FFPROBE_PATH", "ffprobe")])
+        if not tools_ready:
+            return JSONResponse(status_code=503, content={"status": "not_ready",
+                                "service": settings.service, "phase": 2})
         return ServiceStatus(status="ready", service=settings.service)
 
     @app.exception_handler(Exception)

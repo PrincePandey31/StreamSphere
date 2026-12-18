@@ -11,8 +11,9 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx src/seed.ts",
-    "test": "vitest run tests/unit.test.ts tests/http.test.ts",
-    "test:db": "vitest run tests/db.test.ts --testTimeout=30000 --hookTimeout=30000"
+    "test": "vitest run tests/unit.test.ts tests/http.test.ts tests/media.test.ts",
+    "test:db": "vitest run tests/db.test.ts tests/media-db.test.ts --testTimeout=30000 --hookTimeout=30000",
+    "worker": "tsx src/worker.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "2.0.2",
